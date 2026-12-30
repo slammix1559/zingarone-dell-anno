@@ -99,6 +99,8 @@ function home(){
     h('div',{class:'card'},h('div',{class:'mut'},S.closed?'Votazioni chiuse':'Le urne chiudono il 1° gennaio 2027 alle 00:01'),count,
       h('div',{class:'mut'},`Voti: Zingarone ${S.voters.zingarone} · Papà ${S.voters.papa}`)),
     h('div',{class:'awards'},card('zingarone'),card('papa')),
+    Object.keys(PREMI).map(k=>{const t=(S.mine&&S.mine[k])||[];return t.length?h('div',{class:'card nomina'},
+      h('h3',{},'Sei nominato: '+PREMI[k].t),h('ul',{},t.map(x=>h('li',{},h('strong',{},x.voter),': '+x.texts.join(' · '))))):null}),
     h('p',{},h('button',{onclick:palmares},'🏆 Palmarès')),
     h('button',{class:'ghost',onclick:refresh},'Aggiorna'),
     h('button',{class:'ghost',onclick:()=>{token=null;store.set(null);S=null;login()}},'Esci'));
@@ -131,7 +133,7 @@ function vote(k){
       if(!sel.value)return toast('Scegli un nome');
       if(!motIds.length&&!txt.value.trim())return toast('Serve almeno una motivazione');
       busy(b,async()=>{await api('vote',{premio:k,cand:sel.value,motIds,newText:txt.value});await refresh();toast('Voto registrato!')})}},
-      h('label',{},'Il candidato'),sel,list,lab,txt,b));
+      h('label',{},'Il candidato'),sel,list,lab,txt,h('p',{class:'mut'},'Il nominato vedrà il tuo nome e la motivazione.'),b));
 }
 function palmares(){
   view='palmares';clearInterval(timer);
