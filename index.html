@@ -39,6 +39,11 @@ button.ghost{background:none;color:var(--mut);font-weight:400}
 .banner strong{display:block;color:var(--txt);font-size:.95rem}
 .banner button{width:auto;padding:9px 14px}
 body:has(.banner:not([hidden])) main{padding-bottom:140px}
+.poll summary{cursor:pointer;list-style:none}
+.poll summary::-webkit-details-marker{display:none}
+.riga{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+.barra{height:14px;background:#161127;border-radius:7px;overflow:hidden}
+.barra i{display:block;height:100%;background:linear-gradient(90deg,#d9a522,#f6d365)}
 .formula{font:italic 1.15rem/1.6 Georgia,serif;text-align:center;margin:18px 8px}
 .logo{display:block;margin:0 auto;width:190px}
 @media (prefers-reduced-motion:reduce){.trophy,.winner{animation:none}.conf{display:none}}
@@ -93,8 +98,8 @@ const left=()=>S.deadline-(Date.now()+offset);
 function home(){
   view='home';clearInterval(timer);
   const count=h('div',{id:'count'});
-  const card=(k)=>h('button',{class:'award',onclick:()=>S.closed?reveal(k):vote(k)},h('img',{src:PREMI[k].img,alt:''}),h('div',{},PREMI[k].t),
-    h('small',{},S.closed?'Scopri il vincitore':S.myVotes[k]?'✓ Hai votato (puoi cambiare)':'Vota'));
+  const card=(k)=>h('button',{class:'award',onclick:()=>S.closed?reveal(k):poll(k)},h('img',{src:PREMI[k].img,alt:''}),h('div',{},PREMI[k].t),
+    h('small',{},S.closed?'Scopri il vincitore':S.myVotes[k]?'✓ Hai votato · vedi exit poll':'Exit poll e voto'));
   show(h('h1',{},"Zingarone dell'anno"),h('p',{class:'mut'},'Ciao '+S.name+' · Edizione 2026'),
     h('div',{class:'card'},h('div',{class:'mut'},S.closed?'Votazioni chiuse':'Le urne chiudono il 1° gennaio 2027 alle 00:01'),count,
       h('div',{class:'mut'},`Voti: Zingarone ${S.voters.zingarone} · Papà ${S.voters.papa}`)),
@@ -111,6 +116,18 @@ function home(){
   }
 }
 const back=()=>h('button',{class:'ghost',onclick:home},'← Indietro');
+function poll(k,fresco){
+  view='poll'+k;clearInterval(timer);
+  const all=(S.poll&&S.poll[k])||[], tot=all.reduce((n,x)=>n+x.votes.length,0);
+  show(back(),h('h2',{},PREMI[k].t),h('p',{class:'mut'},tot?'Exit poll · '+voti(tot)+' · tocca un nome':'Ancora nessun voto.'),
+    S.closed?null:h('p',{},h('button',{onclick:()=>vote(k)},S.myVotes[k]?'Cambia il tuo voto':'Vota')),
+    all.map(x=>{const pc=Math.round(x.votes.length*100/tot);return h('details',{class:'card poll'},
+      h('summary',{},h('div',{class:'riga'},h('strong',{},x.name),h('span',{},voti(x.votes.length)+' · '+pc+'%')),
+        h('div',{class:'barra'},h('i',{style:'width:'+pc+'%'}))),
+      x.votes.map(v=>h('p',{},h('strong',{},v.voter),': '+v.texts.join(' · '))))}));
+  // dati aggiornati: ridisegna solo se è cambiato qualcosa e sei ancora qui
+  if(!fresco)api('state').then(n=>{const cambiato=JSON.stringify(n.poll)!==JSON.stringify(S.poll);S=n;if(cambiato&&view==='poll'+k)poll(k,true)}).catch(()=>{});
+}
 function vote(k){
   view='vote';clearInterval(timer);
   const mine=S.myVotes[k];
@@ -127,13 +144,13 @@ function vote(k){
   sel.onchange=()=>{txt.value='';draw()};
   if(mine)sel.value=mine.cand;
   draw();
-  show(back(),h('img',{src:PREMI[k].img,class:'trophy',style:'height:180px',alt:''}),h('h2',{},PREMI[k].t),
+  show(h('button',{class:'ghost',onclick:()=>poll(k)},'← Indietro'),h('img',{src:PREMI[k].img,class:'trophy',style:'height:180px',alt:''}),h('h2',{},PREMI[k].t),
     h('form',{class:'card',onsubmit:e=>{e.preventDefault();
       const motIds=[...list.querySelectorAll('input:checked')].map(c=>c.value);
       if(!sel.value)return toast('Scegli un nome');
       if(!motIds.length&&!txt.value.trim())return toast('Serve almeno una motivazione');
-      busy(b,async()=>{await api('vote',{premio:k,cand:sel.value,motIds,newText:txt.value});await refresh();toast('Voto registrato!')})}},
-      h('label',{},'Il candidato'),sel,list,lab,txt,h('p',{class:'mut'},'Il nominato vedrà il tuo nome e la motivazione.'),b));
+      busy(b,async()=>{await api('vote',{premio:k,cand:sel.value,motIds,newText:txt.value});await refresh();poll(k,true);toast('Voto registrato!')})}},
+      h('label',{},'Il candidato'),sel,list,lab,txt,h('p',{class:'mut'},'Tutti vedranno il tuo nome e la motivazione.'),b));
 }
 function palmares(){
   view='palmares';clearInterval(timer);
@@ -154,7 +171,8 @@ function reveal(k){
     w.length>1?h('p',{class:'mut'},'Ex aequo!'):w.length?null:h('p',{class:'mut'},'Nessun voto ricevuto.'),
     w.map(x=>h('div',{},h('div',{class:'winner'},x.name),h('p',{class:'mut'},'con '+voti(x.votes)),
       h('div',{class:'card'},h('strong',{},'Motivazioni'),h('ul',{},x.motivations.map(m=>h('li',{},m.text+(m.n>1?` (×${m.n})`:''))))))),
-    all.length>w.length?h('div',{class:'card'},h('strong',{},'Gli altri nominati'),all.slice(w.length).map(x=>h('div',{},`${x.name} — ${voti(x.votes)}`))):null);
+    all.length>w.length?h('div',{class:'card'},h('strong',{},'Gli altri nominati'),all.slice(w.length).map(x=>h('div',{},`${x.name} — ${voti(x.votes)}`))):null,
+    w.length?h('button',{class:'ghost',onclick:()=>poll(k)},'Chi ha votato chi'):null);
   if(w.length)for(let i=0;i<90;i++){const c=h('i',{class:'conf',style:`left:${Math.random()*100}vw;background:${['#f6d365','#fff','#d9a522','#e2557a','#5ac8fa'][i%5]};animation-duration:${2+Math.random()*3}s;animation-delay:${1+Math.random()*2}s`});document.body.append(c);setTimeout(()=>c.remove(),8000)}
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
