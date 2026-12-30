@@ -32,9 +32,20 @@ button.ghost{background:none;color:var(--mut);font-weight:400}
 @keyframes pop{from{transform:scale(0);opacity:0}}
 .conf{position:fixed;top:-12px;width:8px;height:14px;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+.banner{position:fixed;bottom:12px;left:12px;right:12px;max-width:496px;margin:auto;z-index:8;background:var(--card);border:1px solid var(--gold);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 24px #0009}
+.banner[hidden]{display:none}
+.banner img{width:44px;height:44px;border-radius:10px}
+.banner div{flex:1;font-size:.82rem;color:var(--mut)}
+.banner strong{display:block;color:var(--txt);font-size:.95rem}
+.banner button{width:auto;padding:9px 14px}
+body:has(.banner:not([hidden])) main{padding-bottom:140px}
+.formula{font:italic 1.15rem/1.6 Georgia,serif;text-align:center;margin:18px 8px}
+.logo{display:block;margin:0 auto;width:190px}
 @media (prefers-reduced-motion:reduce){.trophy,.winner{animation:none}.conf{display:none}}
 </style></head>
-<body><main id="app"></main><div id="msg" role="status" hidden></div>
+<body><main id="app"></main>
+<div class="banner" id="installa" hidden><img src="icon-192.png" alt=""><div><strong>Installa Zingarone</strong>Accesso rapido dalla schermata Home</div><button id="si">Installa</button><button class="ghost" id="no" aria-label="Chiudi">✕</button></div>
+<div class="banner" id="installa-ios" hidden><img src="icon-192.png" alt=""><div><strong>Installa Zingarone</strong>In Safari tocca ⬆️ Condividi, poi «Aggiungi a schermata Home»</div><button class="ghost" id="no-ios" aria-label="Chiudi">✕</button></div><div id="msg" role="status" hidden></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbxbE1-mNDgcpdAKNHMxSy8Q-qiERcNQbI3BVl_bkzakiqH41lp3Rtf6_4Ata1XLNneqLA/exec';
 const PREMI={zingarone:{t:"Zingarone dell'anno",img:'zingarone.svg'},papa:{t:"Papà dell'anno",img:'papa.svg'}};
@@ -59,7 +70,7 @@ function login(){
   clearInterval(timer);view='login';
   const tel=h('input',{type:'tel',autocomplete:'tel',placeholder:'Es. 333 1234567','aria-label':'Numero di telefono',required:''});
   const b=h('button',{},'Entra');
-  show(h('img',{src:'zingarone.svg',class:'trophy',alt:'Statuetta'}),h('h1',{},"Zingarone dell'anno"),
+  show(h('img',{src:'logo.svg',class:'logo',alt:'Corona dello Zingarone'}),h('h1',{},"Zingarone dell'anno"),
     h('form',{class:'card',onsubmit:e=>{e.preventDefault();busy(b,async()=>{const j=await api('login',{phone:tel.value});token=j.token;store.set(token);j.name?await refresh():askName()})}},
       h('label',{},'Il tuo numero di telefono'),tel,b),
     h('p',{class:'mut'},'Accesso riservato ai membri del gruppo.'));
@@ -135,13 +146,24 @@ const voti=n=>n===1?'1 voto':n+' voti';
 function reveal(k){
   view='reveal';clearInterval(timer);
   const all=S.results[k], w=all.length?winners(k):[];
-  show(back(),h('h2',{},PREMI[k].t+' 2026'),h('img',{src:PREMI[k].img,class:'trophy',alt:'Statuetta'}),
-    w.length?h('p',{class:'mut'},w.length>1?'Ex aequo! E i vincitori sono…':'E il vincitore è…'):h('p',{class:'mut'},'Nessun voto ricevuto.'),
+  show(back(),h('img',{src:PREMI[k].img,class:'trophy',alt:'Statuetta'}),
+    w.length?h('p',{class:'formula'},'Con i poteri conferitimi dalla legge, dalla Repubblica Rumena e da Nino Penna, dichiaro'):null,
+    h('h2',{},PREMI[k].t+' 2026'),
+    w.length>1?h('p',{class:'mut'},'Ex aequo!'):w.length?null:h('p',{class:'mut'},'Nessun voto ricevuto.'),
     w.map(x=>h('div',{},h('div',{class:'winner'},x.name),h('p',{class:'mut'},'con '+voti(x.votes)),
       h('div',{class:'card'},h('strong',{},'Motivazioni'),h('ul',{},x.motivations.map(m=>h('li',{},m.text+(m.n>1?` (×${m.n})`:''))))))),
     all.length>w.length?h('div',{class:'card'},h('strong',{},'Gli altri nominati'),all.slice(w.length).map(x=>h('div',{},`${x.name} — ${voti(x.votes)}`))):null);
   if(w.length)for(let i=0;i<90;i++){const c=h('i',{class:'conf',style:`left:${Math.random()*100}vw;background:${['#f6d365','#fff','#d9a522','#e2557a','#5ac8fa'][i%5]};animation-duration:${2+Math.random()*3}s;animation-delay:${1+Math.random()*2}s`});document.body.append(c);setTimeout(()=>c.remove(),8000)}
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// banner installazione (come ITSApp)
+let invito=null;
+const installata=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();invito=e;if(!installata)$('installa').hidden=false});
+addEventListener('appinstalled',()=>{$('installa').hidden=true;invito=null});
+$('si').onclick=async()=>{if(!invito)return;invito.prompt();await invito.userChoice;invito=null;$('installa').hidden=true};
+$('no').onclick=()=>$('installa').hidden=true;
+$('no-ios').onclick=()=>$('installa-ios').hidden=true;
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!installata)$('installa-ios').hidden=false;
 token=store.get();token?refresh():login();
 </script></body></html>
