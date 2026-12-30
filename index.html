@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zingarone dell'anno</title>
+<meta name="theme-color" content="#14101f"><meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#14101f;--card:#211b31;--gold:#f6d365;--txt:#f5f1e6;--mut:#a89fbb}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% -10%,#3a2a55,var(--bg) 55%) fixed var(--bg);color:var(--txt);font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+h1,h2,h3{font-family:Georgia,serif;color:var(--gold);text-align:center;margin:.4em 0}
+h1{font-size:2rem}
+.card{background:var(--card);border:1px solid #3b3154;border-radius:16px;padding:16px;margin:14px 0}
+input,select,textarea{width:100%;font:inherit;padding:12px;margin:6px 0 12px;border-radius:10px;border:1px solid #544775;background:#161127;color:var(--txt)}
+button{font:inherit;font-weight:700;width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(135deg,#f6d365,#d9a522);color:#2b1c00;cursor:pointer}
+button:disabled{opacity:.5}
+button.ghost{background:none;color:var(--mut);font-weight:400}
+.awards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.award{background:var(--card);color:var(--txt);border:1px solid #6b5526;padding:14px 8px}
+.award img{height:170px;max-width:100%}
+.award small{display:block;color:var(--mut);font-weight:400;margin-top:4px}
+.mot{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #3b3154;border-radius:10px;margin:8px 0}
+.mot input{width:20px;height:20px;margin:2px 0;flex:none;accent-color:var(--gold)}
+.mut{color:var(--mut);text-align:center;font-size:.92rem}
+.year{font:700 1.4rem Georgia,serif;color:var(--gold)}
+#count{font:700 1.6rem Georgia,serif;text-align:center;color:var(--gold)}
+#msg{position:fixed;left:16px;right:16px;bottom:16px;max-width:488px;margin:auto;background:#fff;color:#222;border-radius:10px;padding:12px;text-align:center;z-index:9}
+.trophy{display:block;margin:0 auto;height:260px;animation:rise 1.4s cubic-bezier(.2,1.4,.4,1) both}
+.winner{font:700 2.4rem Georgia,serif;text-align:center;color:#fff;text-shadow:0 0 18px var(--gold);animation:pop .8s 1s both}
+@keyframes rise{from{transform:translateY(120px) scale(.4);opacity:0}}
+@keyframes pop{from{transform:scale(0);opacity:0}}
+.conf{position:fixed;top:-12px;width:8px;height:14px;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.trophy,.winner{animation:none}.conf{display:none}}
+</style></head>
+<body><main id="app"></main><div id="msg" role="status" hidden></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbxbE1-mNDgcpdAKNHMxSy8Q-qiERcNQbI3BVl_bkzakiqH41lp3Rtf6_4Ata1XLNneqLA/exec';
+const PREMI={zingarone:{t:"Zingarone dell'anno",img:'zingarone.svg'},papa:{t:"Papà dell'anno",img:'papa.svg'}};
+const $=id=>document.getElementById(id), app=$('app');
+let token=null, S=null, view='home', timer=null, offset=0;
+const store={get(){try{return localStorage.getItem('zt')}catch(e){return null}},set(v){try{v?localStorage.setItem('zt',v):localStorage.removeItem('zt')}catch(e){}}};
+
+// h('div',{class:'x'},figli...) - solo textContent, niente HTML dagli utenti
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){k.startsWith('on')?e[k]=attrs[k]:e.setAttribute(k,attrs[k])}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
+let msgT;function toast(t){const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(msgT);msgT=setTimeout(()=>m.hidden=true,4000)}
+async function api(action,data){
+  const r=await fetch(API,{method:'POST',body:JSON.stringify({action,token,...data})}); // text/plain: niente preflight CORS
+  const j=await r.json();
+  if(j.error==='auth'){token=null;store.set(null);S=null;login();throw new Error('Accedi di nuovo')}
+  if(!j.ok)throw new Error(j.error);
+  return j;
+}
+async function busy(btn,fn){btn.disabled=true;try{await fn()}catch(e){toast(e.message==='Failed to fetch'?'Connessione assente, riprova':e.message)}finally{btn.disabled=false}}
+function show(...n){app.replaceChildren(...n.flat().filter(Boolean));scrollTo(0,0)}
+
+function login(){
+  clearInterval(timer);view='login';
+  const tel=h('input',{type:'tel',autocomplete:'tel',placeholder:'Es. 333 1234567','aria-label':'Numero di telefono',required:''});
+  const b=h('button',{},'Entra');
+  show(h('img',{src:'zingarone.svg',class:'trophy',alt:'Statuetta'}),h('h1',{},"Zingarone dell'anno"),
+    h('form',{class:'card',onsubmit:e=>{e.preventDefault();busy(b,async()=>{const j=await api('login',{phone:tel.value});token=j.token;store.set(token);j.name?await refresh():askName()})}},
+      h('label',{},'Il tuo numero di telefono'),tel,b),
+    h('p',{class:'mut'},'Accesso riservato ai membri del gruppo.'));
+}
+function askName(){
+  view='name';
+  const n=h('input',{maxlength:'30',placeholder:'Come ti chiamano','aria-label':'Il tuo nome',required:''});
+  const b=h('button',{},'Conferma');
+  show(h('h1',{},'Benvenuto!'),h('form',{class:'card',onsubmit:e=>{e.preventDefault();busy(b,async()=>{await api('name',{name:n.value});await refresh()})}},
+    h('label',{},'Il tuo nome (resta associato al tuo numero)'),n,b));
+}
+async function refresh(){
+  show(h('p',{class:'mut'},'Carico…'));
+  try{S=await api('state')}catch(e){if(token)show(h('p',{class:'mut'},e.message),h('button',{onclick:refresh},'Riprova'));return}
+  offset=S.now-Date.now();
+  if(!S.name)return askName();
+  home();
+}
+const left=()=>S.deadline-(Date.now()+offset);
+function home(){
+  view='home';clearInterval(timer);
+  const count=h('div',{id:'count'});
+  const card=(k)=>h('button',{class:'award',onclick:()=>S.closed?reveal(k):vote(k)},h('img',{src:PREMI[k].img,alt:''}),h('div',{},PREMI[k].t),
+    h('small',{},S.closed?'Scopri il vincitore':S.myVotes[k]?'✓ Hai votato (puoi cambiare)':'Vota'));
+  show(h('h1',{},"Zingarone dell'anno"),h('p',{class:'mut'},'Ciao '+S.name+' · Edizione 2026'),
+    h('div',{class:'card'},h('div',{class:'mut'},S.closed?'Votazioni chiuse':'Le urne chiudono il 1° gennaio 2027 alle 00:01'),count,
+      h('div',{class:'mut'},`Voti: Zingarone ${S.voters.zingarone} · Papà ${S.voters.papa}`)),
+    h('div',{class:'awards'},card('zingarone'),card('papa')),
+    h('p',{},h('button',{onclick:palmares},'🏆 Palmarès')),
+    h('button',{class:'ghost',onclick:refresh},'Aggiorna'),
+    h('button',{class:'ghost',onclick:()=>{token=null;store.set(null);S=null;login()}},'Esci'));
+  if(!S.closed){
+    const tick=()=>{const ms=left();if(ms<=0){clearInterval(timer);setTimeout(refresh,1500);return}
+      const s=Math.floor(ms/1000);count.textContent=`${Math.floor(s/86400)}g ${Math.floor(s/3600)%24}h ${Math.floor(s/60)%60}m ${s%60}s`};
+    tick();timer=setInterval(tick,1000);
+  }
+}
+const back=()=>h('button',{class:'ghost',onclick:home},'← Indietro');
+function vote(k){
+  view='vote';clearInterval(timer);
+  const mine=S.myVotes[k];
+  const sel=h('select',{'aria-label':'Candidato'},h('option',{value:''},'Scegli il nome…'),S.candidates.map(c=>h('option',{value:c.id},c.name)));
+  const list=h('div'),txt=h('textarea',{rows:'3',maxlength:'300',placeholder:'Scrivi la tua motivazione'}),b=h('button',{},mine?'Aggiorna il voto':'Vota');
+  const lab=h('label');
+  const draw=()=>{
+    const ms=S.motivations.filter(m=>m.premio===k&&m.cand===sel.value);
+    list.replaceChildren(...(ms.length?[h('div',{},'Associati a una motivazione:'),...ms.map(m=>{
+      const c=h('input',{type:'checkbox',value:m.id});c.checked=!!(mine&&mine.cand===sel.value&&mine.motIds.includes(m.id));
+      return h('label',{class:'mot'},c,h('span',{},m.text))})]:[]));
+    lab.textContent=ms.length?'Aggiungi un’altra motivazione (facoltativa)':'Motivazione';
+  };
+  sel.onchange=()=>{txt.value='';draw()};
+  if(mine)sel.value=mine.cand;
+  draw();
+  show(back(),h('img',{src:PREMI[k].img,class:'trophy',style:'height:180px',alt:''}),h('h2',{},PREMI[k].t),
+    h('form',{class:'card',onsubmit:e=>{e.preventDefault();
+      const motIds=[...list.querySelectorAll('input:checked')].map(c=>c.value);
+      if(!sel.value)return toast('Scegli un nome');
+      if(!motIds.length&&!txt.value.trim())return toast('Serve almeno una motivazione');
+      busy(b,async()=>{await api('vote',{premio:k,cand:sel.value,motIds,newText:txt.value});await refresh();toast('Voto registrato!')})}},
+      h('label',{},'Il candidato'),sel,list,lab,txt,b));
+}
+function palmares(){
+  view='palmares';clearInterval(timer);
+  const rows=[...S.palmares];
+  if(S.closed&&S.results.zingarone.length&&!rows.some(r=>r.anno==='2026')){
+    const w=winners('zingarone');rows.push({anno:'2026',vincitore:w.map(x=>x.name).join(', '),motivazione:w.flatMap(x=>x.motivations.map(m=>m.text)).join(' · ')})}
+  show(back(),h('h2',{},'Palmarès'),h('p',{class:'mut'},"Albo d'oro dello Zingarone"),
+    rows.reverse().map(r=>h('div',{class:'card'},h('div',{class:'year'},r.anno),h('strong',{},r.vincitore),h('div',{},r.motivazione))));
+}
+const winners=k=>S.results[k].filter(x=>x.votes===S.results[k][0].votes);
+const voti=n=>n===1?'1 voto':n+' voti';
+function reveal(k){
+  view='reveal';clearInterval(timer);
+  const all=S.results[k], w=all.length?winners(k):[];
+  show(back(),h('h2',{},PREMI[k].t+' 2026'),h('img',{src:PREMI[k].img,class:'trophy',alt:'Statuetta'}),
+    w.length?h('p',{class:'mut'},w.length>1?'Ex aequo! E i vincitori sono…':'E il vincitore è…'):h('p',{class:'mut'},'Nessun voto ricevuto.'),
+    w.map(x=>h('div',{},h('div',{class:'winner'},x.name),h('p',{class:'mut'},'con '+voti(x.votes)),
+      h('div',{class:'card'},h('strong',{},'Motivazioni'),h('ul',{},x.motivations.map(m=>h('li',{},m.text+(m.n>1?` (×${m.n})`:''))))))),
+    all.length>w.length?h('div',{class:'card'},h('strong',{},'Gli altri nominati'),all.slice(w.length).map(x=>h('div',{},`${x.name} — ${voti(x.votes)}`))):null);
+  if(w.length)for(let i=0;i<90;i++){const c=h('i',{class:'conf',style:`left:${Math.random()*100}vw;background:${['#f6d365','#fff','#d9a522','#e2557a','#5ac8fa'][i%5]};animation-duration:${2+Math.random()*3}s;animation-delay:${1+Math.random()*2}s`});document.body.append(c);setTimeout(()=>c.remove(),8000)}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+token=store.get();token?refresh():login();
+</script></body></html>
