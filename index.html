@@ -156,11 +156,17 @@ function vote(k){
 }
 function palmares(){
   view='palmares';clearInterval(timer);
-  const rows=[...S.palmares];
-  if(S.closed&&S.results.zingarone.length&&!rows.some(r=>r.anno==='2026')){
-    const w=winners('zingarone');rows.push({anno:'2026',vincitore:w.map(x=>x.name).join(', '),motivazione:w.flatMap(x=>x.motivations.map(m=>m.text)).join(' · ')})}
-  show(back(),h('h2',{},'Palmarès'),h('p',{class:'mut'},"Albo d'oro dello Zingarone"),
-    rows.reverse().map(r=>h('div',{class:'card'},h('div',{class:'year'},r.anno),h('strong',{},r.vincitore),h('div',{},r.motivazione))));
+  // la riga 2026 nasce dai voti a urne chiuse
+  const albo=(k,righe)=>{
+    const rows=[...righe];
+    if(S.closed&&S.results[k].length&&!rows.some(r=>r.anno==='2026')){
+      const w=winners(k);rows.push({anno:'2026',vincitore:w.map(x=>x.name).join(', '),motivazione:w.flatMap(x=>x.motivations.map(m=>m.text)).join(' · ')})}
+    return rows.reverse().map(r=>h('div',{class:'card'},h('div',{class:'year'},r.anno),h('strong',{},r.vincitore),h('div',{},r.motivazione)));
+  };
+  const papa=albo('papa',[]);
+  show(back(),h('h2',{},'Palmarès'),
+    h('h3',{},"Zingarone dell'anno"),albo('zingarone',S.palmares),
+    h('h3',{},"Papà dell'anno"),papa.length?papa:h('p',{class:'mut'},S.closed?'Edizione 2026: nessun voto ricevuto.':'Si parte da quest’anno: il primo nome comparirà alla chiusura delle urne.'));
 }
 const winners=k=>S.results[k].filter(x=>x.votes===S.results[k][0].votes);
 const voti=n=>n===1?'1 voto':n+' voti';
