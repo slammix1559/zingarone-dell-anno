@@ -95,14 +95,15 @@ async function refresh(){
   if(!S.name)return askName();
   home();
 }
+const anno=()=>S.anno||2026; // edizione in corso, decisa dal server
 const left=()=>S.deadline-(Date.now()+offset);
 function home(){
   view='home';clearInterval(timer);
   const count=h('div',{id:'count'});
   const card=(k)=>h('button',{class:'award',onclick:()=>S.closed?reveal(k):poll(k)},h('img',{src:PREMI[k].img,alt:''}),h('div',{},PREMI[k].t),
     h('small',{},S.closed?'Scopri il vincitore':S.myVotes[k]?'✓ Hai votato · vedi exit poll':'Exit poll e voto'));
-  show(h('h1',{},"Zingarone dell'anno"),h('p',{class:'mut'},'Ciao '+S.name+' · Edizione 2026'),
-    h('div',{class:'card'},h('div',{class:'mut'},S.closed?'Votazioni chiuse':'Le urne chiudono il 1° gennaio 2027 alle 00:01'),count,
+  show(h('h1',{},"Zingarone dell'anno"),h('p',{class:'mut'},'Ciao '+S.name+' · Edizione '+anno()),
+    h('div',{class:'card'},h('div',{class:'mut'},S.closed?'Votazioni chiuse':`Le urne chiudono il 1° gennaio ${anno()+1} alle 00:01`),count,
       h('div',{class:'mut'},`Voti: Zingarone ${S.voters.zingarone} · Papà ${S.voters.papa}`)),
     h('div',{class:'awards'},card('zingarone'),card('papa')),
     Object.keys(PREMI).map(k=>{const t=(S.mine&&S.mine[k])||[];return t.length?h('div',{class:'card nomina'},
@@ -151,22 +152,22 @@ function vote(k){
       const motIds=[...list.querySelectorAll('input:checked')].map(c=>c.value);
       if(!sel.value)return toast('Scegli un nome');
       if(!motIds.length&&!txt.value.trim())return toast('Serve almeno una motivazione');
-      busy(b,async()=>{await api('vote',{premio:k,cand:sel.value,motIds,newText:txt.value});await refresh();poll(k,true);toast('Voto registrato!')})}},
+      busy(b,async()=>{await api('vote',{premio:k,cand:sel.value,anno:anno(),motIds,newText:txt.value});await refresh();poll(k,true);toast('Voto registrato!')})}},
       h('label',{},'Il candidato'),sel,list,lab,txt,h('p',{class:'mut'},'Tutti vedranno il tuo nome e la motivazione.'),b));
 }
 function palmares(){
   view='palmares';clearInterval(timer);
-  // la riga 2026 nasce dai voti a urne chiuse
+  // la riga dell'edizione appena chiusa nasce dai voti a urne chiuse
   const albo=(k,righe)=>{
     const rows=[...righe];
-    if(S.closed&&S.results[k].length&&!rows.some(r=>r.anno==='2026')){
-      const w=winners(k);rows.push({anno:'2026',vincitore:w.map(x=>x.name).join(', '),motivazione:w.flatMap(x=>x.motivations.map(m=>m.text)).join(' · ')})}
+    if(S.closed&&S.results[k].length&&!rows.some(r=>r.anno===String(anno()))){
+      const w=winners(k);rows.push({anno:String(anno()),vincitore:w.map(x=>x.name).join(', '),motivazione:w.flatMap(x=>x.motivations.map(m=>m.text)).join(' · ')})}
     return rows.reverse().map(r=>h('div',{class:'card'},h('div',{class:'year'},r.anno),h('strong',{},r.vincitore),h('div',{},r.motivazione)));
   };
-  const papa=albo('papa',[]);
+  const papa=albo('papa',S.palmaresPapa||[]);
   show(back(),h('h2',{},'Palmarès'),
     h('h3',{},"Zingarone dell'anno"),albo('zingarone',S.palmares),
-    h('h3',{},"Papà dell'anno"),papa.length?papa:h('p',{class:'mut'},S.closed?'Edizione 2026: nessun voto ricevuto.':'Si parte da quest’anno: il primo nome comparirà alla chiusura delle urne.'));
+    h('h3',{},"Papà dell'anno"),papa.length?papa:h('p',{class:'mut'},S.closed?`Edizione ${anno()}: nessun voto ricevuto.`:'Si parte da quest’anno: il primo nome comparirà alla chiusura delle urne.'));
 }
 const winners=k=>S.results[k].filter(x=>x.votes===S.results[k][0].votes);
 const voti=n=>n===1?'1 voto':n+' voti';
@@ -175,7 +176,7 @@ function reveal(k){
   const all=S.results[k], w=all.length?winners(k):[];
   show(back(),h('img',{src:PREMI[k].img,class:'trophy',alt:'Statuetta'}),
     w.length?h('p',{class:'formula'},'Con i poteri conferitimi dalla legge, dalla Repubblica Rumena e da Nino Penna, dichiaro'):null,
-    h('h2',{},PREMI[k].t+' 2026'),
+    h('h2',{},PREMI[k].t+' '+anno()),
     w.length>1?h('p',{class:'mut'},'Ex aequo!'):w.length?null:h('p',{class:'mut'},'Nessun voto ricevuto.'),
     w.map(x=>h('div',{},h('div',{class:'winner'},x.name),h('p',{class:'mut'},'con '+voti(x.votes)),
       h('div',{class:'card'},h('strong',{},'Motivazioni'),h('ul',{},x.motivations.map(m=>h('li',{},m.text+(m.n>1?` (×${m.n})`:''))))))),
