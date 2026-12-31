@@ -78,7 +78,8 @@ function login(){
   show(h('img',{src:'logo.svg',class:'logo',alt:'Corona dello Zingarone'}),h('h1',{},"Zingarone dell'anno"),
     h('form',{class:'card',onsubmit:e=>{e.preventDefault();busy(b,async()=>{const j=await api('login',{phone:tel.value});token=j.token;store.set(token);j.name?await refresh():askName()})}},
       h('label',{},'Il tuo numero di telefono'),tel,b),
-    h('p',{class:'mut'},'Accesso riservato ai membri del gruppo.'));
+    h('p',{class:'mut'},'Accesso riservato ai membri del gruppo.'),
+    h('p',{class:'mut'},h('a',{href:'regolamento.html',style:'color:inherit'},'Leggi il regolamento')));
 }
 function askName(){
   view='name';
@@ -107,6 +108,7 @@ function home(){
     Object.keys(PREMI).map(k=>{const t=(S.mine&&S.mine[k])||[];return t.length?h('div',{class:'card nomina'},
       h('h3',{},'Sei nominato: '+PREMI[k].t),h('ul',{},t.map(x=>h('li',{},h('strong',{},x.voter),': '+x.texts.join(' · '))))):null}),
     h('p',{},h('button',{onclick:palmares},'🏆 Palmarès')),
+    h('p',{},h('button',{onclick:()=>location.href='regolamento.html'},'📜 Regolamento')),
     h('button',{class:'ghost',onclick:refresh},'Aggiorna'),
     h('button',{class:'ghost',onclick:()=>{token=null;store.set(null);S=null;login()}},'Esci'));
   if(!S.closed){
